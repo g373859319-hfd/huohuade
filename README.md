@@ -2,6 +2,18 @@
 
 把 [KuroCat](https://github.com/qianyiai/KuroCat) 做成注入 **SpringBoard** 的越狱插件。装好后，无论在主屏幕还是任意 App 里，右上角都浮着一只可拖动的小猫。这是你要的"全局效果"。
 
+## 直接下载安装（已编译好）
+
+iPhone Safari 打开：
+
+```
+https://github.com/g373859319-hfd/huohuade/releases/latest/download/KuroCatGlobal.roothide.deb
+```
+
+弹出下载后选 **用 Sileo 打开** → 安装 → 注销（respring）。装完右上角就有猫，按住顶部深色条可以拖，点 ✕ 收起。
+
+> 前提：Sileo 里已装 **ElleKit**（Relaxin 自带）。没装 ElleKit 的话插件加载时会因为找不到 `libsubstrate.dylib` 而失败。
+
 ## 三个方案的区别（你现在拿到的是第 3 个）
 
 | 方案 | 注入目标 | 效果 | 安装方式 |
@@ -21,8 +33,12 @@
 ### 方式 A：GitHub Actions 云编译（推荐，无需 Mac）
 
 1. 新建 GitHub 仓库，把本 `KuroCatGlobal` 目录内容推上去（含 `.github/`、`Tweak/`、`scripts/`、`KuroAssets/`、`Makefile`、`control`、`*.plist`）。
-2. 仓库 → **Actions** → **Build KuroCat Global (roothide deb)** → **Run workflow**。
-3. 跑完下载 artifact `KuroCatGlobal.roothide-deb`，解压得到 `com.workbuddy.kurocatglobal.roothide_1.0.0_iphoneos-arm64e.deb`。
+2. 仓库 → **Actions** → **Build KuroCat Global (roothide deb)** → 跑一次（push 也会自动触发）。
+3. 跑完两种取法：
+   - **Release 资产**（公开直链，iPhone 可直接下载）：`releases/tag/latest-build` 里的 `KuroCatGlobal.roothide.deb`
+   - **Actions artifact**：`KuroCatGlobal-roothide-deb`，需登录 GitHub 才能下
+
+编译失败时，工作流会把 `build.log` 的错误行自动发到该 commit 的评论里（GitHub 的 job log 匿名读不了，commit comment 是公开的）。
 
 ### 方式 B：Mac 本地编译
 
@@ -62,9 +78,37 @@ THEOS_PACKAGE_SCHEME=roothide ./build.sh
 4. **App 内视频/游戏全屏**：极少数全屏 App 用自己的 window 盖过 `UIWindowLevelAlert`，猫会被盖住。
 5. **未经真机验证**：本机是 Windows，无法编译 iOS tweak，deb 由云编译产出，首次安装需你实测。可能要根据你的 iOS 版本微调 hook 方法名或 windowLevel。
 
+### 已离线校验的产物事实（v1.0.0）
+
+| 项 | 结果 |
+|---|---|
+| deb 包名 / 版本 | `com.workbuddy.kurocatglobal.roothide` / `1.0.0` |
+| 架构 | `iphoneos-arm64e`；dylib 含 arm64 + arm64e 双切（cpusub `0x80000002`） |
+| 签名 | 两个切都含 `LC_CODE_SIGNATURE` |
+| `__DATA,__kcat` | 4,265,295 字节，恰好解出 121 个文件，字节数对上 |
+| 依赖 | `@loader_path/.jbroot/usr/lib/libsubstrate.dylib` |
+
 ## 五、出问题怎么排查
 
-- 装完没猫 → 确认 ElleKit 已装、respring 了；Sileo 看包是否装成 roothide 变体。
+连上 NewTerm / SSH，看插件到底有没有加载：
+
+```sh
+# 1) dpkg 里是否装上了
+dpkg -l | grep kurocat
+
+# 2) 文件在不在（roothide 实际路径带 /var/jb 前缀）
+ls -l /var/jb/Library/MobileSubstrate/DynamicLibraries/ | grep KuroCat
+
+# 3) 实时日志（会在 SpringBoard 启动时打印 [KuroCatGlobal] 开头的行）
+log stream --predicate 'eventMessage CONTAINS "KuroCatGlobal"' --level debug
+
+# 4) 资源是否解包成功（应该是 121 个左右的文件 + .extracted 标记）
+ls /var/mobile/Library/Caches/kurocat_global | head
+cat /var/mobile/Library/Caches/kurocat_global/.extracted
+```
+
+日志里期望看到：`hooks installed in SpringBoard` → `extracted 121/121 assets` → `floating cat shown`。
+哪一步断了就定位到哪一层。
 - SpringBoard 反复重启（安全模式）→ 大概率 `%ctor` 门控或 rpath 问题，进安全模式卸载本插件。
 - 猫显示但点不了 → 检查 `KuroPassthroughWindow hitTest`，确认 `catCard` 已赋值。
 - 卡在"加载中" → Web 资源没解包成功，看 `KuroAssetsRoot()` 路径是否可写。
