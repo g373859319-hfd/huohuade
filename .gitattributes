@@ -1,0 +1,22 @@
+* text=auto eol=lf
+
+# Never let Git corrupt scripts / makefiles with CRLF (breaks shebang & recipes)
+*.sh        text eol=lf
+Makefile    text eol=lf
+control     text eol=lf
+*.plist     text eol=lf
+*.xm        text eol=lf
+*.m         text eol=lf
+*.h         text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf
+*.py        text eol=lf
+*.md        text eol=lf
+
+# Binary assets: no conversion, no diff
+*.webp      binary
+*.png       binary
+*.jpg       binary
+*.mp3       binary
+*.glb       binary
+*.deb       binary

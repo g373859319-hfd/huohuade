@@ -1,0 +1,9 @@
+Package: com.workbuddy.kurocatglobal
+Name: KuroCat Global
+Version: 1.0.0
+Architecture: iphoneos-arm64e
+Section: Tweaks
+Depends: mobilesubstrate (>= 0.9.7100)
+Maintainer: WorkBuddy
+Author: WorkBuddy
+Description: Floating KuroCat desktop pet on top of every app. Injects into SpringBoard. Self-contained web assets. roothide build.

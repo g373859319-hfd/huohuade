@@ -1,0 +1,67 @@
+name: Build KuroCat Global (roothide deb)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set THEOS env
+        run: echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
+
+      - name: Install build tools
+        run: |
+          brew install ldid dpkg xz
+          echo "$(brew --prefix make)/libexec/gnubin" >> $GITHUB_PATH
+
+      # roothide/theos provides vendor/mod/roothide AND vendor/include/roothide.h
+      - name: Install RootHide Theos
+        run: |
+          git clone --recursive --depth 1 --branch master \
+            https://github.com/roothide/theos.git "$THEOS"
+          test -f "$THEOS/vendor/include/roothide.h"
+
+      # Sparse-checkout just the 16.5 SDK, copy into theos/sdks
+      - name: Install patched iOS 16.5 SDK
+        run: |
+          sdk_checkout="$RUNNER_TEMP/theos-sdks"
+          git clone --depth 1 --filter=blob:none --sparse --branch master \
+            https://github.com/theos/sdks.git "$sdk_checkout"
+          git -C "$sdk_checkout" sparse-checkout set iPhoneOS16.5.sdk
+          mkdir -p "$THEOS/sdks"
+          cp -R "$sdk_checkout/iPhoneOS16.5.sdk" "$THEOS/sdks/"
+          test -f "$THEOS/sdks/iPhoneOS16.5.sdk/SDKSettings.plist"
+          echo "SYSROOT=$THEOS/sdks/iPhoneOS16.5.sdk" >> "$GITHUB_ENV"
+
+      - name: Build roothide deb
+        run: |
+          export LC_ALL=C
+          make clean || true
+          make -j"$(sysctl -n hw.ncpu)" FINALPACKAGE=1 package THEOS_PACKAGE_SCHEME=roothide 2>&1 | tee build.log
+
+      - name: Show package
+        run: ls -lh packages/
+
+      - name: Upload deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: KuroCatGlobal-roothide-deb
+          path: packages/*.deb
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
+          retention-days: 14

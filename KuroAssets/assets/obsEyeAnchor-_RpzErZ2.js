@@ -1,0 +1,1 @@
+function M(a,e,t){const s=Number.isFinite(a)?a:.5,m=Number.isFinite(e)?e:.5,o=Math.max(0,Math.min(1,Number.isFinite(t.x)?t.x:.5)),c=Math.max(0,Math.min(1,Number.isFinite(t.y)?t.y:.5)),h=Math.max(-1.25,Math.min(1.25,(s-o)*2)),i=Math.max(-1.15,Math.min(1.15,(m-c)*2)),x=Math.tanh(h*1.15),n=Math.tanh(i*(i<0?.78:1.05));return{gx:x,gyDown:n,gyUp:n===0?0:-n}}export{M as c};

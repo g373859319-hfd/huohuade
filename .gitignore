@@ -1,0 +1,11 @@
+# Theos build outputs
+.theos/
+packages/
+asset_blob/
+build.log
+
+# Generated asset blob (recreated by pack_assets.py at build time)
+*.bin
+
+# macOS
+.DS_Store
