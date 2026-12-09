@@ -15,6 +15,7 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 #import <WebKit/WebKit.h>
+#import <QuartzCore/QuartzCore.h>
 #import <mach-o/getsect.h>
 #import <mach-o/dyld.h>
 #import <dlfcn.h>
@@ -24,7 +25,7 @@
 #pragma mark - Embedded assets
 
 static NSData *KuroEmbeddedBlob(void) {
-    uint64_t size = 0;
+    unsigned long size = 0;   // getsectiondata wants unsigned long*, not uint64_t*
     const char *start = NULL;
     Dl_info info;
     if (dladdr((void *)KuroEmbeddedBlob, &info) && info.dli_fbase) {
@@ -161,6 +162,9 @@ static BOOL KuroExtractAssetsIfNeeded(void) {
 @property (nonatomic, strong) WKWebView *webView;
 @property (nonatomic, strong) UIView *catCard;
 @property (nonatomic, strong) UILabel *status;
+// Declared here because %ctor calls -show from outside this @implementation.
+- (void)show;
+- (void)hide;
 @end
 
 @implementation KuroGlobalController
@@ -210,7 +214,7 @@ static BOOL KuroExtractAssetsIfNeeded(void) {
 
     WKWebViewConfiguration *cfg = [[WKWebViewConfiguration alloc] init];
     [cfg setURLSchemeHandler:[[KuroSchemeHandler alloc] init] forURLScheme:@"kurocat"];
-    cfg.mediaTypesRequiringUserActionForPlayback = WKAudienceMediaTypeNone;
+    cfg.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
     cfg.allowsInlineMediaPlayback = YES;
     NSString *stub = @"window.KuroAndroidHost={"
         "onTreatEnded:function(){},onTreatEndedWithSession:function(){},onTreatSyncActive:function(){},"
@@ -300,12 +304,14 @@ static BOOL KuroExtractAssetsIfNeeded(void) {
 %hook SpringBoard
 - (void)applicationDidFinishLaunching:(id)application {
     %orig;
-    if (!KuroExtractAssetsIfNeeded()) {
-        KLOG(@"asset extraction failed");
-        return;
-    }
+    // Never do file I/O inside the launch callout: extract + build the window
+    // 2s later on the main queue so SpringBoard finishes launching first.
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0*NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
+        if (!KuroExtractAssetsIfNeeded()) {
+            KLOG(@"asset extraction failed");
+            return;
+        }
         [[KuroGlobalController shared] show];
         KLOG(@"floating cat shown");
     });

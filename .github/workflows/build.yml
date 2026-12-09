@@ -47,6 +47,14 @@ jobs:
           make clean || true
           make -j"$(sysctl -n hw.ncpu)" FINALPACKAGE=1 package THEOS_PACKAGE_SCHEME=roothide 2>&1 | tee build.log
 
+      - name: Surface build errors
+        if: failure()
+        run: |
+          echo "===== error lines ====="
+          grep -nE "error:|Error:|Undefined symbols|ld: |clang: error" build.log | tail -40 || true
+          echo "===== tail ====="
+          tail -60 build.log || true
+
       - name: Show package
         run: ls -lh packages/
 

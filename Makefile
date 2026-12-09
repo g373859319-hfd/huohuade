@@ -7,6 +7,9 @@ BASE_PACKAGE = com.workbuddy.kurocatglobal
 # vendor/mod/roothide applies the empty install prefix + arm64e layout.
 THEOS_PACKAGE_SCHEME = roothide
 ARCHS = arm64 arm64e
+# SpringBoard is a private class; silence Logos' "unknown class" warnings so
+# theos' default -Werror does not abort the build.
+GO_EASY_ON_ME = 1
 
 # NOTE: THEOS_PROJECT_DIR is defined by common.mk, so the asset blob must be
 # generated AFTER that include. Do not move these lines above it.
