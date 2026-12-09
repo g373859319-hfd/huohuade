@@ -14,9 +14,10 @@ fi
 export PATH="$THEOS/bin:$PATH"
 
 echo "==> packing assets"
-python3 scripts/pack_assets.py KuroAssets .theos/kcat.bin 2>/dev/null || {
-  mkdir -p .theos && python3 scripts/pack_assets.py KuroAssets .theos/kcat.bin
-}
+mkdir -p asset_blob
+python3 scripts/pack_assets.py KuroAssets asset_blob/kcat.bin
+test -s asset_blob/kcat.bin
+ls -lh asset_blob/kcat.bin
 
 echo "==> building roothide deb (arm64e)"
 make clean

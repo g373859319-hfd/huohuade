@@ -5,6 +5,10 @@ on:
   push:
     branches: [ main, master ]
 
+# Commit comments are the only readable CI channel here (job logs need auth).
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-15
@@ -27,6 +31,7 @@ jobs:
           git clone --recursive --depth 1 --branch master \
             https://github.com/roothide/theos.git "$THEOS"
           test -f "$THEOS/vendor/include/roothide.h"
+          test -f "$THEOS/vendor/mod/roothide/package.mk"
 
       # Sparse-checkout just the 16.5 SDK, copy into theos/sdks
       - name: Install patched iOS 16.5 SDK
@@ -38,22 +43,45 @@ jobs:
           mkdir -p "$THEOS/sdks"
           cp -R "$sdk_checkout/iPhoneOS16.5.sdk" "$THEOS/sdks/"
           test -f "$THEOS/sdks/iPhoneOS16.5.sdk/SDKSettings.plist"
-          echo "SYSROOT=$THEOS/sdks/iPhoneOS16.5.sdk" >> "$GITHUB_ENV"
+
+      - name: Diagnose environment
+        run: |
+          {
+            echo "=== theos ==="
+            ls "$THEOS" || true
+            echo "=== mods ==="
+            ls "$THEOS/vendor/mod" || true
+            ls "$THEOS/vendor/mod/roothide" || true
+            echo "=== sdks ==="
+            ls "$THEOS/sdks" || true
+            echo "=== tools ==="
+            which python3 && python3 -V
+            which ldid && ldid -v || true
+            which dpkg-deb && dpkg-deb --version | head -1 || true
+            which make && make -v | head -1
+            echo "=== assets present ==="
+            ls KuroAssets | head -5
+            ls KuroAssets | wc -l
+          } > diag.txt 2>&1
+          cat diag.txt
+
+      # Pack 121 web assets into one blob, done as its own step so a failure here
+      # is unambiguous (previously it was hidden inside a Makefile $(shell ...
+      # and produced an empty packages/ dir).
+      - name: Pack web assets
+        run: |
+          mkdir -p asset_blob
+          python3 scripts/pack_assets.py KuroAssets asset_blob/kcat.bin
+          test -s asset_blob/kcat.bin
+          ls -lh asset_blob/kcat.bin
 
       - name: Build roothide deb
         run: |
           set -o pipefail
           export LC_ALL=C
           make clean || true
-          make -j"$(sysctl -n hw.ncpu)" FINALPACKAGE=1 package THEOS_PACKAGE_SCHEME=roothide 2>&1 | tee build.log
-
-      - name: Surface build errors
-        if: failure()
-        run: |
-          echo "===== error lines ====="
-          grep -nE "error:|Error:|Undefined symbols|ld: |clang: error" build.log | tail -40 || true
-          echo "===== tail ====="
-          tail -60 build.log || true
+          make -j"$(sysctl -n hw.ncpu)" FINALPACKAGE=1 package \
+            THEOS_PACKAGE_SCHEME=roothide 2>&1 | tee build.log
 
       - name: Show package
         run: ls -lh packages/
@@ -71,6 +99,25 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: build-log
-          path: build.log
+          path: |
+            build.log
+            diag.txt
           if-no-files-found: ignore
           retention-days: 14
+
+      # Job logs are not readable without auth, so on failure push the useful
+      # parts to a public commit comment and to the step summary.
+      - name: Publish build errors
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/report_errors.py | tee report.txt || true
+          {
+            echo "## build failure"
+            echo '```'
+            grep -nE "error:|Error:|fatal error|ld: |Undefined symbols|make.*\*\*\*" build.log 2>/dev/null | tail -40 || true
+            echo '```'
+            tail -60 build.log 2>/dev/null || true
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat report.txt
