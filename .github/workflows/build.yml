@@ -22,7 +22,7 @@ jobs:
 
       - name: Install build tools
         run: |
-          brew install ldid dpkg xz
+          brew install ldid dpkg xz make
           echo "$(brew --prefix make)/libexec/gnubin" >> $GITHUB_PATH
 
       # roothide/theos provides vendor/mod/roothide AND vendor/include/roothide.h

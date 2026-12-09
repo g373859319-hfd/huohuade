@@ -25,22 +25,21 @@
 #pragma mark - Embedded assets
 
 static NSData *KuroEmbeddedBlob(void) {
-    unsigned long size = 0;   // getsectiondata wants unsigned long*, not uint64_t*
-    const char *start = NULL;
+    // .xm is compiled as Objective-C++, so every pointer conversion must be
+    // explicit: getsectiondata() returns uint8_t*, and the iOS SDK only ships
+    // the mach_header_64 overload.
+    unsigned long size = 0;
+    uint8_t *start = NULL;
     Dl_info info;
-    if (dladdr((void *)KuroEmbeddedBlob, &info) && info.dli_fbase) {
-        const struct mach_header *mh = (const struct mach_header *)info.dli_fbase;
-        if (mh->cputype & CPU_ARCH_ABI64) {
-            start = getsectiondata((const struct mach_header_64 *)mh, "__DATA", "__kcat", &size);
-        } else {
-            start = getsectiondata(mh, "__DATA", "__kcat", &size);
-        }
+    if (dladdr((void *)KuroEmbeddedBlob, &info) && info.dli_fbase != NULL) {
+        const struct mach_header_64 *mh = (const struct mach_header_64 *)info.dli_fbase;
+        start = getsectiondata(mh, "__DATA", "__kcat", &size);
     }
     if (start == NULL || size == 0) {
         KLOG(@"ERROR: __DATA,__kcat section not found");
         return nil;
     }
-    return [NSData dataWithBytes:start length:(NSUInteger)size];
+    return [NSData dataWithBytes:(const void *)start length:(NSUInteger)size];
 }
 
 static NSString *KuroAssetsRoot(void) {
@@ -68,7 +67,7 @@ static BOOL KuroExtractAssetsIfNeeded(void) {
     [fm removeItemAtPath:root error:nil];
     [fm createDirectoryAtPath:root withIntermediateDirectories:YES attributes:nil error:nil];
 
-    const uint8_t *p = blob.bytes;
+    const uint8_t *p = (const uint8_t *)blob.bytes;
     const uint8_t *end = p + blob.length;
     if (end - p < 8 || memcmp(p, "KCAT", 4) != 0) return NO;
     p += 4;
