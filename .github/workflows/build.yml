@@ -42,6 +42,7 @@ jobs:
 
       - name: Build roothide deb
         run: |
+          set -o pipefail
           export LC_ALL=C
           make clean || true
           make -j"$(sysctl -n hw.ncpu)" FINALPACKAGE=1 package THEOS_PACKAGE_SCHEME=roothide 2>&1 | tee build.log

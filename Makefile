@@ -5,17 +5,17 @@ BASE_PACKAGE = com.workbuddy.kurocatglobal
 
 # Relaxin = roothide jailbreak. Build natively with roothide/theos so that
 # vendor/mod/roothide applies the empty install prefix + arm64e layout.
-# Never ship a rootless deb labelled arm64e (Relaxin will skip/break on it).
 THEOS_PACKAGE_SCHEME = roothide
 ARCHS = arm64 arm64e
 
-# --- generate the embedded asset blob before linking ---
-# Stored outside .theos/ so `make clean` cannot delete it mid-build.
+# NOTE: THEOS_PROJECT_DIR is defined by common.mk, so the asset blob must be
+# generated AFTER that include. Do not move these lines above it.
+include $(THEOS)/makefiles/common.mk
+
+# --- generate the embedded asset blob (after common.mk defines paths) ---
 KAT_BLOB = $(THEOS_PROJECT_DIR)/asset_blob/kcat.bin
 $(shell mkdir -p $(THEOS_PROJECT_DIR)/asset_blob)
-$(shell python3 $(THEOS_PROJECT_DIR)/scripts/pack_assets.py $(THEOS_PROJECT_DIR)/KuroAssets $(KAT_BLOB))
-
-include $(THEOS)/makefiles/common.mk
+$(shell python3 $(THEOS_PROJECT_DIR)/scripts/pack_assets.py $(THEOS_PROJECT_DIR)/KuroAssets $(KAT_BLOB) >&2)
 
 TWEAK_NAME = KuroCatGlobal
 KuroCatGlobal_FILES = Tweak/Tweak.xm
