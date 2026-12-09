@@ -108,11 +108,14 @@ jobs:
       # Release asset = a public download link that works on the iPhone without
       # logging in to GitHub.
       - name: Publish release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           deb=$(ls packages/*.deb | head -1)
           echo "built: $deb"
           cp "$deb" KuroCatGlobal.roothide.deb
-          python3 scripts/publish_release.py KuroCatGlobal.roothide.deb
+          python3 scripts/publish_release.py KuroCatGlobal.roothide.deb 2>&1 | tee release.txt
+          test "${PIPESTATUS[0]}" -eq 0
 
       # Job logs are not readable without auth, so on failure push the useful
       # parts to a public commit comment and to the step summary.

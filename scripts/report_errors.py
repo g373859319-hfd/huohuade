@@ -54,6 +54,16 @@ def build_body(text):
     parts.append("```")
     parts.extend(tail or ["(empty)"])
     parts.append("```")
+    for extra in ("release.txt",):
+        try:
+            with open(extra, "r", encoding="utf-8", errors="replace") as fh:
+                parts.append("")
+                parts.append("#### " + extra)
+                parts.append("```")
+                parts.extend(fh.read().splitlines()[-40:])
+                parts.append("```")
+        except OSError:
+            pass
     return "\n".join(parts)[:MAX_BODY]
 
 
